@@ -1,0 +1,7 @@
+{
+  "messageId": "msg-001",
+  "senderName": "Sara",
+  "senderEmail": "sara@example.com",
+  "subject": "Pricing for your automation plan",
+  "bodyText": "Hi, can you share pricing and a demo? We want to buy a plan for our team."
+}

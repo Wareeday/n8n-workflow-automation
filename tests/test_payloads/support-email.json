@@ -1,0 +1,7 @@
+{
+  "messageId": "msg-002",
+  "senderName": "Bilal",
+  "senderEmail": "bilal@example.com",
+  "subject": "Help, our workflow is broken",
+  "bodyText": "The sync is not working. Please help fix this error."
+}

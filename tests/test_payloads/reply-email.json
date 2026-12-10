@@ -1,0 +1,8 @@
+{
+  "messageId": "msg-003",
+  "senderName": "Sara",
+  "senderEmail": "sara@example.com",
+  "subject": "Re: Pricing for your automation plan",
+  "bodyText": "Yes, Thursday works for a call.",
+  "inReplyTo": "msg-001"
+}
