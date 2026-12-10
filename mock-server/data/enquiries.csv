@@ -1,0 +1,3 @@
+timestamp,message_id,sender_name,sender_email,subject,category,source,status,notes
+2026-12-08T11:40:41Z,msg-001,Sara,sara@example.com,Pricing for your automation plan,sales,email,new,"sales enquiry, new"
+2026-12-08T11:40:41Z,form-ayesha@example.com,Ayesha,ayesha@example.com,Form enquiry: Need help automating lead follow-up for our shop.,sales,web-form,synced,enriched: Example Ltd (example.com)
