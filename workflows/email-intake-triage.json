@@ -1,0 +1,566 @@
+{
+  "name": "n8n Workflow Automation — Email Intake Triage",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## n8n Workflow Automation — email intake triage\nEmail in (webhook) -> classify by keyword rules into sales / support / billing / other -> validate -> skip duplicates -> Sheet log -> Slack notify -> owner task. A reply marks the enquiry handled.\nSet env vars in n8n first: API_BASE_URL, API_KEY, GOOGLE_SHEET_ID, SLACK_WEBHOOK_URL. In production, swap the Webhook node for a Gmail trigger; the rest of the flow is unchanged.",
+        "height": 260,
+        "width": 420,
+        "color": 4
+      },
+      "id": "846b4e70-f82e-4276-9b83-7f1738cb1de7",
+      "name": "READ ME",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        240,
+        20
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "email-intake",
+        "responseMode": "onReceived",
+        "responseCode": 200,
+        "responseData": "firstEntryJson",
+        "options": {}
+      },
+      "id": "c324caaf-0c8e-48a1-82d5-a0670405d73f",
+      "name": "Webhook — Email Intake",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "webhookId": "bcb65a01-f894-5950-98ba-4703d6dbeeb2"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Classify an incoming email with keyword rules and validate it.\n// A mail is valid when it has a sender email AND a subject.\n// Category: sales / support / billing / other, by keywords in the\n// subject + body. A reply (inReplyTo set, or subject starting Re:)\n// marks the enquiry handled instead of new.\n// NOTE: the Webhook node nests the posted JSON under `body`.\nconst input = $input.first().json;\nconst mail = { ...input, ...(input.body || {}) };\nconst senderEmail = (mail.senderEmail || '').trim().toLowerCase();\nconst senderName = (mail.senderName || '').trim();\nconst subject = (mail.subject || '').trim();\nconst body = mail.bodyText || mail.body || '';\nconst text = (subject + ' ' + body).toLowerCase();\nconst valid = Boolean(senderEmail) && Boolean(subject);\nconst isReply = Boolean(mail.inReplyTo) || /^re:/i.test(subject);\nconst salesWords = ['price', 'pricing', 'quote', 'cost', 'buy', 'purchase', 'demo', 'trial', 'plan'];\nconst supportWords = ['help', 'broken', 'not working', 'error', 'bug', 'issue', 'problem', 'support', 'fix'];\nconst billingWords = ['invoice', 'payment', 'billing', 'refund', 'charge', 'receipt', 'subscription'];\nlet category = 'other';\nif (salesWords.some(w => text.includes(w))) category = 'sales';\nelse if (supportWords.some(w => text.includes(w))) category = 'support';\nelse if (billingWords.some(w => text.includes(w))) category = 'billing';\nreturn [{ json: {\n  ...mail,\n  senderEmail, senderName, subject,\n  messageId: mail.messageId || '',\n  category,\n  status: isReply ? 'handled' : 'new',\n  valid,\n  reason: valid ? '' : 'missing senderEmail or subject',\n} }];"
+      },
+      "id": "c0acc0ca-c2b3-4c20-a6be-4e375672e164",
+      "name": "Classify Email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        460,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "6d226475-7349-448e-9fb2-4efd05a7f596",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "name": "filter.operator.boolean.true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true
+      },
+      "id": "b5b58380-c380-4f80-b932-90eea79cedcb",
+      "name": "Is Email Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        680,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "sheet",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $env.GOOGLE_SHEET_ID }}",
+          "mode": "url",
+          "cachedResultUrl": "",
+          "cachedResultName": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "dead_letter",
+          "mode": "list",
+          "cachedResultUrl": "",
+          "cachedResultName": ""
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "timestamp": "={{ $now.toISO() }}",
+            "flow": "email-intake",
+            "reason": "={{ $json.reason }}",
+            "payload": "={{ JSON.stringify($json) }}",
+            "error": "validation failed"
+          },
+          "matchingColumns": [
+            "timestamp"
+          ],
+          "schema": [
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "flow",
+              "displayName": "flow",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reason",
+              "displayName": "reason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "payload",
+              "displayName": "payload",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "error",
+              "displayName": "error",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "56f70266-adf5-4d08-afef-64c4f2f1e409",
+      "name": "Log Invalid Email",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [
+        900,
+        60
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "= {{ $env.API_BASE_URL + '/v1/enquiries/search?messageId=' + $json.messageId }}",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.API_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "6419b4c6-1b2f-4ebd-8026-a7898cb206f6",
+      "name": "Check Duplicate",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        900,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// True when this messageId is already in the enquiries store.\n// The GET returns { enquiry: {...} } or { enquiry: null }.\nconst data = $input.first().json;\nconst seen = Boolean(data.enquiry);\nreturn [{ json: { seen } }];"
+      },
+      "id": "63d6c8cc-2a2f-4a26-b2d2-90bf358b108d",
+      "name": "Already Seen?",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "bca33ff9-294b-4f70-a528-3e9190c3cc9a",
+              "leftValue": "={{ $json.seen }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "name": "filter.operator.boolean.true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true
+      },
+      "id": "d4cd3156-63a8-4263-806c-a6fb6446d1ca",
+      "name": "Is Duplicate?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1340,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "sheet",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $env.GOOGLE_SHEET_ID }}",
+          "mode": "url",
+          "cachedResultUrl": "",
+          "cachedResultName": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "enquiries",
+          "mode": "list",
+          "cachedResultUrl": "",
+          "cachedResultName": ""
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "timestamp": "={{ $now.toISO() }}",
+            "message_id": "={{ $('Classify Email').first().json.messageId }}",
+            "sender_name": "={{ $('Classify Email').first().json.senderName }}",
+            "sender_email": "={{ $('Classify Email').first().json.senderEmail }}",
+            "subject": "={{ $('Classify Email').first().json.subject }}",
+            "category": "={{ $('Classify Email').first().json.category }}",
+            "source": "email",
+            "status": "={{ $('Classify Email').first().json.status }}",
+            "notes": "={{ $('Classify Email').first().json.category + ' enquiry, ' + $('Classify Email').first().json.status }}"
+          },
+          "matchingColumns": [
+            "timestamp"
+          ],
+          "schema": [
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "message_id",
+              "displayName": "message_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "sender_name",
+              "displayName": "sender_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "sender_email",
+              "displayName": "sender_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "subject",
+              "displayName": "subject",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "notes",
+              "displayName": "notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "42d42638-11f1-4830-a0df-822fe04d0ff8",
+      "name": "Log Enquiry to Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [
+        1560,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "= {{ $env.SLACK_WEBHOOK_URL }}",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"text\": \"New {{ $('Classify Email').first().json.category }} enquiry from {{ $('Classify Email').first().json.senderName }} ({{ $('Classify Email').first().json.senderEmail }}): {{ $('Classify Email').first().json.subject }}\"\n}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "95fa3f14-29ec-47d4-b268-7d1b47845119",
+      "name": "Send Slack Notification",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1780,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "= {{ $env.API_BASE_URL + '/v1/tasks' }}",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.API_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"title\": \"Follow up: {{ $('Classify Email').first().json.subject }}\",\n  \"body\": \"{{ $('Classify Email').first().json.category }} enquiry from {{ $('Classify Email').first().json.senderName }} ({{ $('Classify Email').first().json.senderEmail }}). Reply within 1 business hour.\",\n  \"dueDate\": \"{{ $now.plus(1, 'hour').toISO() }}\"\n}"
+      },
+      "id": "947c277b-986b-492b-8cdb-80d4fb024900",
+      "name": "Create Owner Task",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2000,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    }
+  ],
+  "connections": {
+    "Webhook — Email Intake": {
+      "main": [
+        [
+          {
+            "node": "Classify Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classify Email": {
+      "main": [
+        [
+          {
+            "node": "Is Email Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Email Valid?": {
+      "main": [
+        [
+          {
+            "node": "Check Duplicate",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Invalid Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Duplicate": {
+      "main": [
+        [
+          {
+            "node": "Already Seen?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Already Seen?": {
+      "main": [
+        [
+          {
+            "node": "Is Duplicate?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Duplicate?": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Log Enquiry to Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Enquiry to Sheet": {
+      "main": [
+        [
+          {
+            "node": "Send Slack Notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Slack Notification": {
+      "main": [
+        [
+          {
+            "node": "Create Owner Task",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "pinData": {}
+}
