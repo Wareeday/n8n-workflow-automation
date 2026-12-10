@@ -1,0 +1,83 @@
+{
+  "enquiries": [
+    {
+      "messageId": "msg-001",
+      "senderName": "Sara",
+      "senderEmail": "sara@example.com",
+      "subject": "Pricing for your automation plan",
+      "category": "sales",
+      "source": "email",
+      "status": "new",
+      "id": "enquiry_0001_e79395",
+      "createdAt": "2026-12-08T11:40:41Z",
+      "updatedAt": "2026-12-08T11:40:41Z"
+    },
+    {
+      "messageId": "form-ayesha@example.com",
+      "senderName": "Ayesha",
+      "senderEmail": "ayesha@example.com",
+      "subject": "Form enquiry: Need help automating lead follow-up for our shop.",
+      "category": "sales",
+      "source": "web-form",
+      "status": "synced",
+      "id": "enquiry_0002_fb8d57",
+      "createdAt": "2026-12-08T11:40:41Z",
+      "updatedAt": "2026-12-08T11:40:41Z"
+    }
+  ],
+  "messages": [
+    {
+      "id": "message_0001_992d1f",
+      "to": "ayesha@example.com",
+      "type": "email",
+      "message": "Hi Ayesha, thanks for getting in touch. We got your message and will reply within 1 business day.",
+      "status": "delivered",
+      "createdAt": "2026-12-08T11:40:41Z"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "task_2e1f46b7",
+      "title": "Follow up: Pricing for your automation plan",
+      "body": "sales enquiry from Sara (sara@example.com). Reply within 1 business hour.",
+      "dueDate": "",
+      "completed": false,
+      "createdAt": "2026-12-08T11:40:41Z"
+    }
+  ],
+  "sheets": {
+    "enquiries": [
+      {
+        "timestamp": "2026-12-08T11:40:41Z",
+        "message_id": "msg-001",
+        "sender_name": "Sara",
+        "sender_email": "sara@example.com",
+        "subject": "Pricing for your automation plan",
+        "category": "sales",
+        "source": "email",
+        "status": "new",
+        "notes": "sales enquiry, new"
+      },
+      {
+        "timestamp": "2026-12-08T11:40:41Z",
+        "message_id": "form-ayesha@example.com",
+        "sender_name": "Ayesha",
+        "sender_email": "ayesha@example.com",
+        "subject": "Form enquiry: Need help automating lead follow-up for our shop.",
+        "category": "sales",
+        "source": "web-form",
+        "status": "synced",
+        "notes": "enriched: Example Ltd (example.com)"
+      }
+    ],
+    "dead_letter": []
+  },
+  "alerts": [
+    {
+      "id": "alert_926dd1e0",
+      "channel": "slack",
+      "text": "New sales enquiry from Sara (sara@example.com): Pricing for your automation plan",
+      "createdAt": "2026-12-08T11:40:41Z"
+    }
+  ]
+}
